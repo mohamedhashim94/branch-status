@@ -151,7 +151,7 @@ const api=async(p,b={})=>{let r;
  else if(p==='addbranch')r=await rpc('app_add_branch',{p_token:token,p_name:b.name,p_code:b.code||null});
  else if(p==='delbranch')r=await rpc('app_delete_branch',{p_token:token,p_id:b.id});
  else if(p==='delstaff')r=await rpc('app_delete_staff',{p_token:token,p_id:b.id});
- else if(p==='log')r=await rpc('app_log',{p_token:token});
+ else if(p==='log')r=await rpc('app_log',{p_token:token,p_before:b.before||null,p_limit:50});
  else if(p==='undo')r=await rpc('app_undo',{p_token:token,p_log_id:b.id});
  else if(p==='logout')r=await rpc('app_logout',{p_token:token});
  if(!r.ok&&r.j.error==='auth'&&token&&p!=='login'){logout(true);toast('انتهت الجلسة، ادخل تاني')}
@@ -227,11 +227,7 @@ function render(soft){
   h+=stats(base,lsc,lf)+'<div class="sec">'+(lf==='all'?'الكل':lf)+' ('+lst.length+')</div>'+(lst.length?lst.map(s=>staffRow(s,true,false)).join(''):`<div class="empty">${IC.people}<div>مفيش حد هنا</div></div>`);
  }else if(view==='admin'&&isAdmin()){
   header('الإدارة','',true);
-  h+=`<div class="sec">سجل التغييرات</div><div class="card" id="lg"><div class="sk" style="height:60px"></div></div>
-  <div class="sec">استيراد الكشف</div><div class="card"><div class="hint" style="margin:0 0 8px">الصق الصفوف من الإكسل بالترتيب: الاسم، الفرع، الكود، التليفون، الحالة. الصف الأول عناوين.</div>
-  <textarea class="f" id="ta" placeholder="الصق هنا"></textarea>
-  <label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" id="rep" style="width:20px;height:20px">استبدل الكشف بالكامل (بيمسح الحالي)</label><div id="im"></div>
-  <button class="btn" onclick="imp()">استيراد</button></div>
+  h+=`<div class="sec">سجل اليوم · ${new Date().toLocaleDateString('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long'})}</div><div class="card" id="lg"><div class="sk" style="height:60px"></div></div>
   <div class="sec">أدوات</div><div class="card"><button class="btn sec2" style="margin-top:0" onclick="exp()">تحميل نسخة احتياطية (ملف)</button>
   <label for="rs">إعادة ضبط PIN موظف</label><input class="f ltr" id="rs" type="tel" placeholder="رقم الموبايل"><div id="rm"></div><button class="btn sec2" onclick="rst()">إعادة ضبط</button></div>`;
  }
@@ -239,8 +235,8 @@ function render(soft){
  if(act&&$('#'+act)&&act!=='ta'){const el=$('#'+act);el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}
  if(view==='admin'&&isAdmin()&&!soft&&!$('#lg').dataset.loaded)showLog();
 }
-let lastH='';function app_set(h){const a=$('#app');if(view==='admin'&&a.querySelector('#ta')&&lastH===h)return;
- if(view==='admin'&&a.querySelector('#ta'))return; a.innerHTML=h;lastH=h}
+let lastH='';function app_set(h){const a=$('#app');if(view==='admin'&&a.querySelector('#rs')&&lastH===h)return;
+ if(view==='admin'&&a.querySelector('#rs'))return; a.innerHTML=h;lastH=h}
 async function tog(id,s,el){const n=s==='On'?'Off':'On';if(el){el.className=el.className.replace(/\b(On|Off)\b/,n);el.setAttribute('aria-checked',n==='On');el.querySelector('em').textContent=n}
  const m=D.staff.find(x=>x.id===id);if(m)m.status=n;busy=true;
  const r=await api('status',{id,status:n});await new Promise(f=>setTimeout(f,260));busy=false;if(!r.ok)toast(r.j.error);await load()}
@@ -254,13 +250,16 @@ function askEdit(id){const s=D.staff.find(x=>x.id===id);modal(`<h3>تعديل ب
 async function editS(id){const bt=$('#eb');bt.disabled=true;const r=await api('editstaff',{id,name:$('#en').value,phone:$('#ep').value});if(!r.ok){$('#em').innerHTML=`<div class="msg err">${esc(r.j.error)}</div>`;bt.disabled=false;return}closeM();toast(r.j.same?'مفيش تغيير':'اتحفظ التعديل');await load()}
 function askDel(id){const s=D.staff.find(x=>x.id===id);modal(`<h3>حذف موظف</h3><p style="margin:6px 0 0">هتحذف <b>${esc(s.name)}</b> من الفرع. التغيير بيتسجل والأدمن يقدر يتراجع عنه.</p><div class="two"><button class="btn sec2" onclick="closeM()">إلغاء</button><button class="btn danger" id="db" onclick="delS('${id}')">حذف</button></div>`)}
 async function delS(id){const bt=$('#db');bt.disabled=true;const r=await api('delstaff',{id});closeM();if(!r.ok)toast(r.j.error);else toast('اتحذف الموظف');await load()}
-async function showLog(){const el=$('#lg');if(!el)return;const r=await api('log');if(!$('#lg'))return;el.dataset.loaded=1;if(!r.ok){el.innerHTML=`<div class="msg err" style="margin:0">${esc(r.j.error)}</div>`;return}
- el.innerHTML=r.j.length?r.j.map(c=>`<div class="lg"><div class="n"><b><span class="tag ${c.action==='status'?'st':c.action==='addbranch'?'add':c.action==='delbranch'?'del':c.action==='edit'?'ed':c.action==='delete'?'del':c.action}">${c.action==='add'?'إضافة':c.action==='addbranch'?'فرع جديد':c.action==='delbranch'?'حذف فرع':c.action==='edit'?'تعديل':c.action==='del'||c.action==='delete'?'حذف':'حالة → '+esc(c.status)}</span>${esc(c.name)}</b><small>${c.action==='delbranch'?esc('اتحذف '+(c.n||0)+' موظف مع الفرع')+'<br>':''}${c.action==='edit'?esc((c.old_name||'')+' ('+(c.old_phone||'')+') ← '+c.name+' ('+c.phone+')')+'<br>':''}${esc(c.branch)} · بواسطة ${esc(c.actor)} · ${fmt(c.t)}${c.undone?' · اتراجع عنه':''}</small></div>${c.undone?'':`<button class="sm" onclick="undo(${c.id})">تراجع</button>`}</div>`).join(''):'<div class="empty" style="padding:14px">مفيش تغييرات لسه</div>'}
-async function undo(id){const r=await api('undo',{id});if(!r.ok)toast(r.j.error);else toast('تم التراجع');await load();showLog()}
-async function imp(){const t=$('#ta').value.trim();if(!t){$('#im').innerHTML='<div class="msg err">الصق الكشف الأول</div>';return}
- const rows=t.split(/\r?\n/).slice(1).map(l=>{const c=l.split(/\t/).map(x=>x.trim());return{name:c[0],branch:c[1],code:c[2],phone:c[3],status:c[4]}});
- busy=true;const r=await api('import',{rows,replace:$('#rep').checked});busy=false;
- $('#im').innerHTML=r.ok?`<div class="msg ok">تم: ${r.j.added} موظف جديد، الإجمالي ${r.j.total}</div>`:`<div class="msg err">${esc(r.j.error)}</div>`;load()}
+function logRow(c){return `<div class="lg"><div class="n"><b><span class="tag ${c.action==='status'?'st':c.action==='addbranch'?'add':c.action==='delbranch'?'del':c.action==='edit'?'ed':c.action==='delete'?'del':c.action}">${c.action==='add'?'إضافة':c.action==='addbranch'?'فرع جديد':c.action==='delbranch'?'حذف فرع':c.action==='edit'?'تعديل':c.action==='del'||c.action==='delete'?'حذف':'حالة → '+esc(c.status)}</span>${esc(c.name)}</b><small>${c.action==='delbranch'?esc('اتحذف '+(c.n||0)+' موظف مع الفرع')+'<br>':''}${c.action==='edit'?esc((c.old_name||'')+' ('+(c.old_phone||'')+') ← '+c.name+' ('+c.phone+')')+'<br>':''}${esc(c.branch)} · بواسطة ${esc(c.actor)} · ${fmt(c.t)}${c.undone?' · اتراجع عنه':''}</small></div>${c.undone?'':`<button class="sm" onclick="undo(${c.id})">تراجع</button>`}</div>`}
+let logN=0;
+async function showLog(more){const el=$('#lg');if(!el)return;const last=more&&el.dataset.last;const r=await api('log',{before:last?+last:null});if(!$('#lg'))return;el.dataset.loaded=1;if(!r.ok){el.innerHTML=`<div class="msg err" style="margin:0">${esc(r.j.error)}</div>`;return}
+ const rows=r.j.rows||[];const old=$('#lgm');if(old)old.remove();
+ if(!more){el.innerHTML=rows.length?'':'<div class="empty" style="padding:14px">مفيش تغييرات النهاردة</div>'}
+ el.insertAdjacentHTML('beforeend',rows.map(logRow).join(''));
+ if(rows.length)el.dataset.last=rows[rows.length-1].id;
+ if(r.j.more)el.insertAdjacentHTML('beforeend','<button class="btn sec2" id="lgm" style="margin-top:8px" onclick="this.disabled=true;showLog(true)">عرض المزيد</button>');
+ else if(rows.length>0)el.insertAdjacentHTML('beforeend','<div class="hint" id="lgm" style="text-align:center;margin:10px 0 0">السجل بيبدأ من جديد كل يوم 12 بعد نص الليل (بتوقيت القاهرة)</div>')}
+async function undo(id){const r=await api('undo',{id});if(!r.ok)toast(r.j.error);else toast('تم التراجع');await load();const e=$('#lg');if(e)e.dataset.last='';showLog()}
 async function exp(){const r=await api('export');if(!r.ok)return toast(r.j.error);const t=['الاسم\tالفرع\tالكود\tالتليفون\tالحالة'].concat(r.j.map(x=>[x.name,x.branch,x.code,x.phone,x.status].join('\t'))).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/tab-separated-values'}));a.download='backup-'+new Date().toISOString().slice(0,10)+'.tsv';a.click();toast('اتحمّلت النسخة')}
 async function rst(){const p=$('#rs').value.replace(/\D/g,'').replace(/^2(?=01)/,'');const s=D.staff.find(x=>x.phone===p);if(!s){$('#rm').innerHTML='<div class="msg err">الرقم مش في الكشف</div>';return}
  const r=await api('reset',{id:s.id});$('#rm').innerHTML=r.ok?`<div class="msg ok">اتعمل ريسيت لـ ${esc(s.name)}. يفعّل حسابه من جديد.</div>`:`<div class="msg err">${esc(r.j.error)}</div>`;load()}
