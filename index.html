@@ -160,7 +160,7 @@ function toast(m){const t=document.createElement('div');t.className='toast';t.te
 function modal(html){$('#ov').innerHTML=`<div class="ov" onclick="if(event.target===this)closeM()"><div class="sheet">${html}</div></div>`}
 function closeM(){$('#ov').innerHTML=''}
 function logout(silent){if(token&&!silent)api('logout');token=null;localStorage.removeItem('tok');if(poll)clearInterval(poll);D=null;view='home';mode='login';closeM();render()}
-async function load(){const r=await api('data');if(r.ok){D=r.j;bad=false;render()}else if(r.net){bad=true;render(true)}}
+async function load(){const r=await api('data');if(r.ok){D=r.j;D.branches.sort((a,b)=>String(a.code).localeCompare(String(b.code),'en',{numeric:true,sensitivity:'base'})||String(a.name).localeCompare(String(b.name),'ar'));bad=false;render()}else if(r.net){bad=true;render(true)}}
 function live(){if(poll)clearInterval(poll);poll=setInterval(()=>{if(!document.hidden&&token&&!busy&&!$('#ov').innerHTML){load();if(view==='admin'&&isAdmin())showLog()}},4000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token)load()});
 const iAm=()=>D&&D.me.role==='staff'?D.staff.find(s=>s.id===D.me.id):null;
