@@ -16,7 +16,6 @@ jobs:
           echo "HTTP $code"; cat /tmp/r; echo
           test "$code" = "200" && grep -q ok /tmp/r
       - name: Keep this schedule enabled
-        if: github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "/repos/${{ github.repository }}/actions/workflows/keepalive.yml/enable"
