@@ -164,7 +164,8 @@ function loginView(){header('حالة الفروع','');
  <label for="ph">رقم الموبايل</label><input class="f ltr" id="ph" name="username" type="tel" inputmode="tel" autocomplete="username" placeholder="01xxxxxxxxx">
  <label for="pin">${mode==='login'?'رمز PIN':'اختار رمز PIN (٤ لـ٦ أرقام)'}</label><input class="f ltr" id="pin" name="password" type="password" inputmode="numeric" autocomplete="${mode==='login'?'current-password':'new-password'}" placeholder="••••">
  ${mode==='act'?`<label for="cc">كود الفرع</label><input class="f ltr" id="cc" placeholder="مثال S012" autocapitalize="characters"><div class="hint">الكود المكتوب جنب اسمك في كشف الفروع.</div>`:''}
- <div id="er"></div><button class="btn" id="go" type="submit">${mode==='login'?'دخول':'تفعيل الحساب'}</button></form></div>`}
+ ${mode==='login'?`<div style="text-align:center;margin:6px 0 10px"><a href="#" onclick="adminMode();return false" style="font-size:13px;color:#64748b;text-decoration:underline;padding:10px;display:inline-block">دخول الأدمن</a></div>`:''}<div id="er"></div><button class="btn" id="go" type="submit">${mode==='login'?'دخول':'تفعيل الحساب'}</button></form></div>`}
+function adminMode(){const p=$('#ph'),w=$('#pin');p.type='text';p.setAttribute('inputmode','text');p.placeholder='admin';p.value='admin';w.setAttribute('inputmode','text');w.placeholder='كلمة سر الأدمن';w.focus()}
 async function doLogin(e){e.preventDefault();const b=$('#go');const phone=$('#ph').value.trim(),pin=$('#pin').value.trim();if(!phone||!pin){$('#er').innerHTML='<div class="msg err">اكتب الرقم والـPIN</div>';return}
  b.disabled=true;b.textContent='لحظة...';
  if(mode==='act'){const r=await api('activate',{phone,pin,code:($('#cc')||{}).value});if(!r.ok){$('#er').innerHTML=`<div class="msg err">${esc(r.j.error)}</div>`;b.disabled=false;b.textContent='تفعيل الحساب';return}toast('اتفعّل الحساب')}
